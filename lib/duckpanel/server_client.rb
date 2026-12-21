@@ -1,0 +1,118 @@
+# frozen_string_literal: true
+
+require_relative 'server_context'
+require_relative 'server_facade'
+require_relative 'server_lifecycle'
+
+module Duckpanel
+  # One in-memory delivery queue shared by independent requests.
+  class ServerClient
+    extend ServerFacade
+    include Settings
+    extend ClientConstruction
+    include Delivery
+    include ServerUpdates
+    include ServerLifecycle
+
+    AUTOMATIC = { '$platform' => 'server', '$runtime' => 'ruby', '$runtime_version' => RUBY_VERSION }.freeze
+    DEVICE = %w[$session_id $os $os_version $locale $screen $device_model $browser].freeze
+
+    def initialize(key, **options)
+      @options = options
+      @logger = options.fetch(:logger, Kernel.method(:warn))
+      @clock = options.fetch(:clock, Time.method(:now))
+      configure
+      @timeout = clamp(:shutdown_timeout_ms, 5000, 0, 60_000) / 1000.0
+      @defaults = default_properties
+      @transport = Transport.new(options[:endpoint], key, options.fetch(:request_timeout, 30))
+      @mutex = Mutex.new
+      start
+      ServerLifecycle.add(self)
+    end
+
+    def context(id = nil, props = {})
+      synchronize { ServerContext.new(self, id, props) if valid_id?(id) }
+    end
+
+    def track(id = nil, event = nil, props = {}, ttl: nil, **options)
+      synchronize do
+        next unless valid_id?(id)
+
+        merged = @defaults.merge(AUTOMATIC, options.fetch(:scope, {}), props.transform_keys(&:to_s)).except(*DEVICE)
+        next unless Validation.valid?(event, merged, logger: method(:warning))
+
+        time = options[:time]
+        enqueue(id, event, merged, time.nil? ? @clock.call : Time.at(0, time, :millisecond), ttl)
+      end
+    end
+
+    def capture_error(error, distinct_id: '$server', context: {}, scope: {}, fatal: false)
+      return unless synchronize { valid_id?(distinct_id) }
+
+      report = ErrorReport.build(error, context, [], @options)
+      report.merge!('$fatal' => true, '$handled' => false) if fatal
+      report = @options[:before_send].call(report) if @options[:before_send]
+      submit_error(distinct_id, ErrorReport.normalize(report), scope) if report
+    rescue StandardError => e
+      warning("duckpanel: error capture failed (#{e.class})")
+    end
+
+    private
+
+    def default_properties
+      JSON.parse(JSON.generate(@options.fetch(:default_props, {}))).except(*DEVICE)
+    end
+
+    def start
+      @pid = Process.pid
+      @changed = ConditionVariable.new
+      @limiter = ErrorLimiter.new
+      @outbox = Outbox.new({}, @limit)
+      @tick = now + @interval
+      @worker = Thread.new { deliver }
+    end
+
+    def synchronize
+      @mutex.synchronize do
+        if @closing
+          warning('duckpanel: call ignored after shutdown')
+          return
+        end
+        start if @pid != Process.pid
+        yield
+      end
+    rescue StandardError => e
+      warning("duckpanel: invalid input (#{e.class})")
+    end
+
+    def valid_id?(id)
+      return true if id.is_a?(String) && !id.empty?
+
+      warning('duckpanel: distinct_id must be a nonempty string')
+      false
+    end
+
+    def submit_error(id, report, scope)
+      synchronize do
+        time = @clock.call
+        repeats = @limiter.admit(ErrorReport.fingerprint(report), time)
+        next unless repeats
+
+        report.merge!('$repeats' => repeats, '$trail' => [])
+        props = ErrorReport.budget(report.except(*DEVICE), AUTOMATIC.merge(scope.except(*DEVICE)), @defaults)
+        enqueue(id, '$error', props, time, nil) if props
+      end
+    end
+
+    def enqueue(id, event, props, time, ttl)
+      days = TTL.for_event(event, time, @ttl, ttl, logger: method(:warning))
+      item = Wire.event(event, (time.to_r * 1000).floor, id, props, ttl_days: days)
+      @outbox.append(JSON.parse(JSON.generate(item)), @size)
+      save unless @outbox.pending?
+    end
+
+    def save
+      @changed.broadcast
+    end
+  end
+end
