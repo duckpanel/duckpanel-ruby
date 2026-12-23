@@ -15,6 +15,7 @@ module Duckpanel
     include ServerLifecycle
 
     AUTOMATIC = { '$platform' => 'server', '$runtime' => 'ruby', '$runtime_version' => RUBY_VERSION }.freeze
+    RESERVED = %w[$timing $app_start $screen_load $web_vitals $hang $frame_stats $network_stats].freeze
     DEVICE = %w[$session_id $os $os_version $locale $screen $device_model $browser].freeze
 
     def initialize(key, **options)
@@ -37,6 +38,7 @@ module Duckpanel
     def track(id = nil, event = nil, props = {}, ttl: nil, **options)
       synchronize do
         next unless valid_id?(id)
+        next warning("duckpanel: #{event} is the SDK's own event name; event dropped") if RESERVED.include?(event)
 
         merged = @defaults.merge(AUTOMATIC, options.fetch(:scope, {}), props.transform_keys(&:to_s)).except(*DEVICE)
         next unless Validation.valid?(event, merged, logger: method(:warning))

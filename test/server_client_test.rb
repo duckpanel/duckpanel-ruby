@@ -68,6 +68,20 @@ class ServerClientTest < Minitest::Test
                    '$runtime' => 'ruby', '$runtime_version' => RUBY_VERSION }, event['props'])
   end
 
+  def test_reserved_events
+    server
+    names = %w[$timing $app_start $screen_load $web_vitals $hang $frame_stats $network_stats]
+    names.each { |name| @sdk.track('u', name) }
+    assert_equal names.map { |name| "duckpanel: #{name} is the SDK's own event name; event dropped" }, @warnings
+    @sdk.flush
+    assert_empty @requests
+
+    @sdk.track('u', 'valid')
+    @sdk.set_user_properties('u', { x: 1 })
+    @sdk.flush
+    assert_equal(%w[valid $set], batch['events'].map { |event| event['event'] })
+  end
+
   def test_validation
     server
     @sdk.track('a', '$error')
