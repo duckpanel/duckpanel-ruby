@@ -12,12 +12,12 @@ module Duckpanel
       end
     end
 
-    %i[track set_user_properties set_once increment capture_error flush shutdown context].each do |name|
+    %i[track set_user_properties set_once increment capture_error flush shutdown context time].each do |name|
       define_method(name) do |*args, **options|
         return @client.public_send(name, *args, **options) if @client
 
         warn("duckpanel: #{name} before init is ignored")
-        nil
+        Timer.new if name == :time
       end
     end
   end

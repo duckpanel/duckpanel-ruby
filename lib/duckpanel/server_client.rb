@@ -3,6 +3,7 @@
 require_relative 'server_context'
 require_relative 'server_facade'
 require_relative 'server_lifecycle'
+require_relative 'server_timer'
 
 module Duckpanel
   # One in-memory delivery queue shared by independent requests.
@@ -13,6 +14,7 @@ module Duckpanel
     include Delivery
     include ServerUpdates
     include ServerLifecycle
+    include ServerTiming
 
     AUTOMATIC = { '$platform' => 'server', '$runtime' => 'ruby', '$runtime_version' => RUBY_VERSION }.freeze
     RESERVED = %w[$timing $app_start $screen_load $web_vitals $hang $frame_stats $network_stats].freeze
@@ -21,7 +23,7 @@ module Duckpanel
     def initialize(key, **options)
       @options = options
       @logger = options.fetch(:logger, Kernel.method(:warn))
-      @clock = options.fetch(:clock, Time.method(:now))
+      configure_clocks(options)
       configure
       @timeout = clamp(:shutdown_timeout_ms, 5000, 0, 60_000) / 1000.0
       @defaults = default_properties
