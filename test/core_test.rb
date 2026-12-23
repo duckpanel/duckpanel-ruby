@@ -85,8 +85,12 @@ class CoreTest < Minitest::Test
     result
   end
 
+  def without_notes(body)
+    body.reject { |key, _| key.start_with?('_') }
+  end
+
   def check_request(body)
-    body = body.except('_url')
+    body = without_notes(body)
     sdk = body.fetch('sdk')
     sdk.merge!('name' => 'ruby', 'version' => '0.1.0')
     events = body['events'].map do |item|

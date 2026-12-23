@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-DUCKPANEL_CONTRACT=$(./scripts/contract.sh)
+DUCKPANEL_CONTRACT=${DUCKPANEL_CONTRACT:-$(./scripts/contract.sh)}
 export DUCKPANEL_CONTRACT
 
 bundle config set --local path .cache/bundle
