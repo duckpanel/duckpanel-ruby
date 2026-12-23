@@ -52,6 +52,7 @@ module Duckpanel
       return unless synchronize { valid_id?(distinct_id) }
 
       report = ErrorReport.build(error, context, [], @options)
+      report['$mechanism'] = 'exception'
       report.merge!('$fatal' => true, '$handled' => false) if fatal
       report = @options[:before_send].call(report) if @options[:before_send]
       submit_error(distinct_id, ErrorReport.normalize(report), scope) if report

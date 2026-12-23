@@ -108,6 +108,10 @@ class ServerClientTest < Minitest::Test
     assert_equal([{ 'x' => 2 }, { 'y' => 3 }, { 'z' => 1 }],
                  events.drop(1).map { |e| e['props'][e['event']] })
   end
+end
+
+class ServerErrorTest < Minitest::Test
+  include ServerFixture
 
   def test_errors
     server(before_send: ->(r) { r unless r['$error_message'] == 'discard' })
@@ -119,7 +123,19 @@ class ServerClientTest < Minitest::Test
     check_errors(batch['events'])
   end
 
+  def test_frames
+    server(before_send: ->(report) { report if report.fetch('$mechanism') })
+    line = __LINE__ + 1
+    error = assert_raises(RuntimeError) { raise 'oops' }
+    @sdk.capture_error(error)
+    @sdk.flush
+    frames = batch.dig('events', 0, 'props', '$frames')
+    assert_equal line, frames.first['line']
+    frames.each { |frame| refute frame.key?('column') }
+  end
+
   def check_errors(events)
+    events.each { |event| assert_equal 'exception', event.dig('props', '$mechanism') }
     assert_equal(['$server'] + (['bound'] * 5), events.map { |e| e['distinct_id'] })
     assert_equal [[], 'production', { 'n' => 1 }],
                  events.first['props'].values_at('$trail', '$environment', '$context')
@@ -220,14 +236,36 @@ class ServerProcessTest < Minitest::Test
     assert_equal 1, batch['events'].size
   end
 
+  REQUESTED_EXITS = {
+    'raise Interrupt' => [nil, Signal.list['INT']],
+    "Process.kill('INT', Process.pid); sleep 2" => [nil, Signal.list['INT']],
+    'exit 3' => [3, nil],
+    'abort' => [1, nil],
+    "raise SignalException, 'HUP'" => [nil, Signal.list['HUP']]
+  }.freeze
+
+  def test_requested_exits
+    REQUESTED_EXITS.each do |code, expected|
+      out, _, result = child(code, before: "at_exit { puts 'ran' }", options: ', capture_errors: true')
+      assert_equal "ran\n", out, code
+      assert_equal expected, [result.exitstatus, result.termsig], code
+      assert_equal ['queued'], batch['events'].map { |event| event['event'] }, code
+    end
+  end
+
   def test_opt_in
     out, _, result = child("raise 'oops'", before: "at_exit { puts 'ran' }", options: ', capture_errors: true')
     assert_equal "ran\n", out
     assert_equal 1, result.exitstatus
     error = batch['events'].last
     assert_equal ['$error', '$server'], error.values_at('event', 'distinct_id')
+    assert_equal 'exception', error.dig('props', '$mechanism')
     assert_equal [true, false], error['props'].values_at('$fatal', '$handled')
   end
+end
+
+class ServerCaptureTest < Minitest::Test
+  include ServerFixture
 
   def test_capture_error_id_order
     handle = server.context('bound')
