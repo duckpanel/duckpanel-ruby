@@ -14,8 +14,6 @@ module Duckpanel
     private
 
     def configure
-      @performance = performance(@options[:performance])
-      @performance_sample_rate = sample_rate(@options.fetch(:performance_sample_rate, 1))
       @size = clamp(:flush_at, 50, 1, 500)
       @interval = clamp(:flush_interval, 10, 1, 600)
       @limit = clamp(:max_queued_events, 10_000, 100, 100_000)

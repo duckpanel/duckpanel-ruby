@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'identity_test'
+require_relative 'server_client_test'
 
 class PerformanceTest < Minitest::Test
   include IdentityFixture
@@ -89,5 +90,14 @@ class StoredSampleTest < Minitest::Test
       @client.close
       File.delete(Dir["#{@dir}/*.json"].fetch(0))
     end
+  end
+end
+
+class ServerPerformanceTest < Minitest::Test
+  include ServerFixture
+
+  def test_server_ignores_performance_options
+    server(performance_sample_rate: 'x', performance: 'x')
+    assert_empty @warnings
   end
 end

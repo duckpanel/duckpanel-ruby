@@ -26,7 +26,7 @@ module Duckpanel
       @logger = options.fetch(:logger, Kernel.method(:warn))
       @auto = Automatic.properties(options[:app_version])
       configure_clocks(options)
-      configure
+      configure_device
       @mutex = Mutex.new
       @changed = ConditionVariable.new
       @key = key
@@ -55,6 +55,12 @@ module Duckpanel
     end
 
     private
+
+    def configure_device
+      configure
+      @performance = performance(@options[:performance])
+      @performance_sample_rate = sample_rate(@options.fetch(:performance_sample_rate, 1))
+    end
 
     def configure_clocks(options)
       @clock = options.fetch(:clock, Time.method(:now))
