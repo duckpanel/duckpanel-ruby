@@ -13,7 +13,33 @@ module Duckpanel
       end
     end
 
+    def screen(name)
+      synchronize do
+        value = screen_name(name)
+        next unless value
+
+        @screen = value
+        add_crumb(t: (@clock.call.to_r * 1000).floor, kind: 'screen', message: value) unless @out
+      end
+      nil
+    end
+
     private
+
+    def valid_screen_name?(name)
+      name.is_a?(String) && !name.empty? && name.valid_encoding? &&
+        (name.encoding == Encoding::UTF_8 || name.ascii_only?)
+    end
+
+    def screen_name(name)
+      unless valid_screen_name?(name)
+        warning('duckpanel: screen name required')
+        return
+      end
+
+      warning('duckpanel: screen name cut to 200 characters') if name.length > 200
+      name[0, 200]
+    end
 
     def schedule_snapshot
       return if @snapshot_deadline
@@ -55,6 +81,10 @@ module Duckpanel
     def record_crumb(copy, properties)
       crumb = { t: copy['time'], kind: 'event', message: copy['event'], data: JSON.parse(JSON.generate(properties)) }
       crumb.delete(:data) if JSON.generate(crumb).bytesize > 2048
+      add_crumb(crumb)
+    end
+
+    def add_crumb(crumb)
       @trail << crumb
       @trail.shift if @trail.size > 100
     end

@@ -19,7 +19,7 @@ module Duckpanel
   end
 
   %i[track identify register set_user_properties set_once increment reset flush opt_out opt_in
-     opted_out? capture_error time time_end].each do |name|
+     opted_out? capture_error time time_end screen].each do |name|
     define_singleton_method(name) do |*args, **options|
       return @client.public_send(name, *args, **options) if @client
 
@@ -30,6 +30,7 @@ module Duckpanel
   at_exit { @client&.close }
 end
 
+require_relative 'duckpanel/naming'
 require_relative 'duckpanel/wire'
 require_relative 'duckpanel/validation'
 require_relative 'duckpanel/ttl'

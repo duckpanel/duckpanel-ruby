@@ -7,10 +7,11 @@ module Duckpanel
   # capture_errors controls automatic handlers only. Manual reports remain available.
   module ErrorCapture
     def capture_error(exception, context = {})
-      trail, snapshot = synchronize { [@trail, @trail.dup] unless @out }
+      trail, snapshot, screen = synchronize { [@trail, @trail.dup, @screen] unless @out }
       return unless trail
 
       report = ErrorReport.build(exception, context, snapshot, @options)
+      report['$screen_name'] = screen.dup if screen
       report = @options[:before_send].call(report) if @options[:before_send]
       submit_error(ErrorReport.normalize(report), trail) if report
     rescue StandardError => e
