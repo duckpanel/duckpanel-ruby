@@ -92,6 +92,8 @@ module Duckpanel
 
     def restore_identity(state)
       restore_choice(state)
+      sample = state['sample']
+      @sample ||= sample if sample.is_a?(Float) && (0...1).cover?(sample)
       return unless state['id'].is_a?(String)
 
       @id = state['id']
@@ -108,7 +110,7 @@ module Duckpanel
     end
 
     def identity_snapshot
-      { id: @id, anon: @anon, super: @super_props, choice: @choice, chosen_at: @chosen_at.to_i }
+      { sample: @sample, id: @id, anon: @anon, super: @super_props, choice: @choice, chosen_at: @chosen_at.to_i }
     end
   end
 end

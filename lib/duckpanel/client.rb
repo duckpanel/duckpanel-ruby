@@ -80,6 +80,7 @@ module Duckpanel
         @outbox.adopt(state, @size)
         restore_identity(state)
       end
+      @sample ||= rand
       @out = @choice.nil? ? @options.fetch(:opt_out_by_default, false) : @choice
       @outbox = Outbox.new({}, @limit) if @out
       save
