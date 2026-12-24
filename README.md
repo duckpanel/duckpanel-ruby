@@ -170,7 +170,7 @@ handle.capture_error(error) # Uses the handle's ID.
 
 `capture_error` uses a valid `distinct_id:` supplied on the call first, then the context handle's ID, then the fixed literal `$server` if neither is present. Automatic hooks also use `$server`. Every SDK uses the same value. The client never generates or stores it as an identity. An explicit empty or non-string ID warns and drops the report, even on a handle.
 
-Reports include `$mechanism: "exception"` and `$trail: []`. Frames use Ruby’s 1-based line numbers and omit columns because Ruby backtraces provide none. Reports default to the `production` environment. At initialization, set `environment:` and `release:` or pass a `before_send:` callback that returns the edited report or `nil` to discard it. Automatic capture is off by default. Set `capture_errors: true` to chain existing handlers. It never reports `Interrupt`, `SystemExit` or signals and leaves Ruby's exit behavior unchanged.
+Reports include `$mechanism: "exception"` and `$trail: []`. Frames use Ruby's 1-based line numbers and omit columns because Ruby backtraces provide none. Reports default to the `production` environment. At initialization, set `environment:` and `release:` or pass a `before_send:` callback that returns the edited report or `nil` to discard it. Automatic capture is off by default. Set `capture_errors: true` to chain existing handlers. It never reports `Interrupt`, `SystemExit` or signals and leaves Ruby's exit behavior unchanged.
 
 ### Shutdown
 
