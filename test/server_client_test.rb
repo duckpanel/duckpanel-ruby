@@ -110,6 +110,41 @@ class ServerClientTest < Minitest::Test
   end
 end
 
+class ServerContextTest < Minitest::Test
+  include ServerFixture
+
+  def test_context_without_valid_id
+    server
+    [nil, '', 4].each do |id|
+      handle = context_without_id(id)
+      handle.track('e', {}, distinct_id: 'u')
+      handle.time('job', distinct_id: 'u').end
+      handle.capture_error(RuntimeError.new('oops'))
+      @sdk.flush
+      check_context_events(batch['events'])
+      assert_empty @warnings
+    end
+  end
+
+  def context_without_id(id)
+    warning = 'duckpanel: distinct_id must be a nonempty string'
+    handle = @sdk.context(id, ctx: 1)
+    assert_equal [warning], @warnings
+    assert_instance_of Duckpanel::ServerContext, handle
+    handle.track('e')
+    assert_equal [warning, warning], @warnings
+    @warnings.clear
+    handle
+  end
+
+  def check_context_events(events)
+    assert_equal(%w[e $timing $error], events.map { |event| event['event'] })
+    assert_equal(%w[u u $server], events.map { |event| event['distinct_id'] })
+    assert_equal 1, events.dig(0, 'props', 'ctx')
+    refute events[1]['props'].key?('ctx')
+  end
+end
+
 class ServerErrorTest < Minitest::Test
   include ServerFixture
 

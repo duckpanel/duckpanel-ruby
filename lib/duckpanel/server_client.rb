@@ -34,7 +34,7 @@ module Duckpanel
     end
 
     def context(id = nil, props = {})
-      synchronize { ServerContext.new(self, id, props) if valid_id?(id) }
+      synchronize { ServerContext.new(self, valid_id?(id) ? id : nil, props) }
     end
 
     def track(id = nil, event = nil, props = {}, ttl: nil, **options)

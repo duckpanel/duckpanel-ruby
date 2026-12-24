@@ -36,7 +36,7 @@ module Duckpanel
       @client.time(distinct_id, name)
     end
 
-    def capture_error(error, distinct_id: @id, context: {})
+    def capture_error(error, distinct_id: @id || '$server', context: {})
       @client.capture_error(error, distinct_id: distinct_id, context: context, scope: @props)
     end
   end

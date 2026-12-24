@@ -149,6 +149,8 @@ handle.track('export_approved', { format: 'pdf' }, distinct_id: 'user_456')
 
 An explicit `distinct_id:` overrides the bound ID for that call only. Properties merge in order from `default_props`, automatic properties, context properties and finally caller properties. Later values win.
 
+A missing or invalid ID triggers a warning and returns a handle with no ID. Calls on that handle need an explicit `distinct_id:`, except that `capture_error` falls back to `$server`.
+
 ### Timings
 
 ```ruby
