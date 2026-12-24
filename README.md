@@ -126,6 +126,8 @@ end
 
 Reports include `$mechanism: "exception"` and the current `$screen_name` when set.
 
+The SDK sends the error message exactly as Ruby gives it. To scrub it, pass a `before_send:` callback when initializing either client, edit `report['$error_message']` in it and return the report, or return `nil` to discard the report.
+
 Set `capture_errors: true` at initialization to report the uncaught error that ends the process. The hook ignores `Interrupt`, `SystemExit` and signals. Ruby's output and exit behavior stay the same.
 
 ## Server
