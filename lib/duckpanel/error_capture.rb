@@ -16,11 +16,29 @@ module Duckpanel
       report_error(error, context, fatal: true) if error.is_a?(StandardError)
     end
 
+    def app_root
+      Bundler.root if defined?(Bundler)
+    rescue StandardError
+      nil
+    end
+
+    def frame_roots
+      [app_root, *Gem.loaded_specs.values.map(&:full_gem_path)].compact.filter_map do |dir|
+        File.expand_path(dir) unless dir.to_s.empty?
+      end
+    rescue StandardError
+      []
+    end
+
+    def device_report(exception, context, snapshot)
+      ErrorReport.build(exception, context, snapshot, @options, roots: frame_roots)
+    end
+
     def report_error(exception, context, fatal:)
       trail, snapshot, screen = synchronize { [@trail, @trail.dup, @screen] unless @out }
       return unless trail
 
-      report = ErrorReport.build(exception, context, snapshot, @options)
+      report = device_report(exception, context, snapshot)
       report.merge!('$handled' => !fatal, '$fatal' => fatal)
       report['$screen_name'] = screen.dup if screen
       callback = @options[:before_send]

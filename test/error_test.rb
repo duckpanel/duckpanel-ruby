@@ -88,13 +88,14 @@ end
 class ErrorFrameTest < Minitest::Test
   include IdentityFixture
 
+  FILE_NAME = 'test/error_test.rb'
   def test_capture_sites
     sdk = Duckpanel.dup
     @client = sdk.init('key', storage_directory: @dir, endpoint: @endpoint)
     line = __LINE__ + 1
     @client.capture_error(RuntimeError.new('direct'))
     sdk.capture_error(RuntimeError.new('module'))
-    assert_equal([[__FILE__, line, true], [__FILE__, line + 1, true]], events.map { |item| top_frame(item) })
+    assert_equal([[FILE_NAME, line, true], [FILE_NAME, line + 1, true]], events.map { |item| top_frame(item) })
   end
 
   def test_raise_site
@@ -103,10 +104,76 @@ class ErrorFrameTest < Minitest::Test
     raise 'raised'
   rescue RuntimeError => e
     @client.capture_error(e)
-    assert_equal [__FILE__, line, true], top_frame(events.first)
+    assert_equal [FILE_NAME, line, true], top_frame(events.first)
   end
 
   def top_frame(item)
     item.dig('props', '$frames', 0)&.values_at('file', 'line', 'in_app')
+  end
+end
+
+class FrameFileTest < Minitest::Test
+  include IdentityFixture
+
+  def test_device_frames
+    start
+    error = assert_raises(RuntimeError) { raise 'oops' }
+    error.set_backtrace([error.backtrace.first, '/opt/gems/pkg/lib/a.rb:4', '/tmp/:5'])
+    @client.capture_error(error)
+    frames = events.first.dig('props', '$frames')
+    files = frames.take(2).map { |f| f.values_at('file', 'in_app') }
+    assert_equal [['test/error_test.rb', true], ['/a.rb', false]], files
+    refute_includes frames[2], 'file'
+  end
+
+  def test_short_file_roots
+    roots = %w[/Users/x/app /Users/x/app/gems/pkg]
+    assert_equal 'lib/foo.rb', Duckpanel::ErrorReport.short_file('/Users/x/app/lib/foo.rb', roots)
+    assert_equal 'lib/a.rb', Duckpanel::ErrorReport.short_file('/Users/x/app/gems/pkg/lib/a.rb', roots)
+    assert_equal '/foo.rb', Duckpanel::ErrorReport.short_file('/Users/x/apple/lib/foo.rb', roots)
+    assert_equal '/a.rb', Duckpanel::ErrorReport.short_file('/Users/x/app/../private/a.rb', roots)
+  end
+
+  def test_short_file_fallback
+    ['C:\Users\x\a.rb', 'C:/Users/x/a.rb', '\\\\host\share\a.rb', '../lib/a.rb',
+     'file:///tmp/a.rb?x=1#y'].each do |path|
+      assert_equal '/a.rb', Duckpanel::ErrorReport.short_file(path, [])
+    end
+    assert_nil Duckpanel::ErrorReport.short_file('/tmp/', [])
+    assert_nil Duckpanel::ErrorReport.short_file('C:\\tmp\\', [])
+  end
+
+  def test_short_file_names
+    %w[lib/foo.rb http://example.org/a https://example.org/b (eval) (irb) <internal:kernel>].each do |name|
+      assert_equal name, Duckpanel::ErrorReport.short_file(name, [])
+    end
+    assert_equal '(eval at /a.rb:12)', Duckpanel::ErrorReport.short_file('(eval at /tmp/a.rb:12)', [])
+  end
+end
+
+class FrameRootTest < Minitest::Test
+  include IdentityFixture
+
+  def test_unsafe_roots
+    original = Dir.method(:home)
+    Dir.define_singleton_method(:home) { '/Users/group/x' }
+    path = '/Users/bob/app/x.rb'
+    assert_equal '/x.rb', Duckpanel::ErrorReport.short_file(path, ['/Users'])
+    ['', '/', '/Users/group', '/Users/group/x'].each do |root|
+      assert_equal '/x.rb', Duckpanel::ErrorReport.short_file('/Users/group/x/app/x.rb', [root])
+    end
+  ensure
+    Dir.define_singleton_method(:home, original)
+  end
+
+  def test_missing_gemfile
+    start
+    original = Bundler.method(:root)
+    Bundler.define_singleton_method(:root) { raise Bundler::GemfileNotFound }
+    error = assert_raises(RuntimeError) { raise 'oops' }
+    @client.capture_error(error)
+    assert_equal '/error_test.rb', events.dig(0, 'props', '$frames', 0, 'file')
+  ensure
+    Bundler.define_singleton_method(:root, original)
   end
 end

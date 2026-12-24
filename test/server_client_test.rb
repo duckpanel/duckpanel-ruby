@@ -158,6 +158,13 @@ class ServerErrorTest < Minitest::Test
     check_errors(batch['events'])
   end
 
+  def test_absolute_frame_file
+    server
+    @sdk.capture_error(assert_raises(RuntimeError) { raise 'oops' })
+    @sdk.flush
+    assert_equal File.expand_path(__FILE__), batch.dig('events', 0, 'props', '$frames', 0, 'file')
+  end
+
   def test_frames
     server(before_send: ->(report) { report if report.fetch('$mechanism') })
     line = __LINE__ + 1

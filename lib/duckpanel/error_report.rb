@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'frame_file'
+
 module Duckpanel
   # Build detached, JSON-compatible properties for the application hook.
   module ErrorReport
@@ -9,22 +11,24 @@ module Duckpanel
       text.to_s.encode('UTF-8', invalid: :replace, undef: :replace).byteslice(0, limit).scrub('')
     end
 
-    def frame(entry)
+    def frame(entry, roots)
       match = entry.match(/\A(.+?):(\d+)(?::in [`'](.*)')?\z/)
       file = match ? match[1] : entry
-      { 'file' => cut(file), 'function' => match && cut(match[3]), 'line' => match && match[2].to_i,
-        'in_app' => !file.match?(%r{<internal:|/gems/|/lib/ruby/}) }.compact
+      in_app = !file.match?(%r{<internal:|/gems/|/lib/ruby/})
+      file = short_file(file, roots) if roots
+      { 'file' => file && cut(file), 'function' => match && cut(match[3]), 'line' => match && match[2].to_i,
+        'in_app' => in_app }.compact
     end
 
     SDK_PREFIX = "#{File.expand_path('..', __dir__)}/".freeze
 
-    def frames(error)
+    def frames(error, roots)
       trace = Array(error.backtrace).drop_while { |entry| entry.start_with?(SDK_PREFIX) }
       trace = caller.drop_while { |entry| entry.start_with?(SDK_PREFIX) } if trace.empty?
-      trace.first(100).map { |entry| frame(entry) }
+      trace.first(100).map { |entry| frame(entry, roots) }
     end
 
-    def exception_fields(error)
+    def exception_fields(error, roots)
       unless error.is_a?(Exception)
         return { '$error_type' => 'NonError', '$error_message' => cut(error, 8192),
                  '$frames' => [] }
@@ -34,11 +38,11 @@ module Duckpanel
       message = cut(error.message, 8192)
       message += " (cause: #{cause.class}: #{cut(cause.message, 8192)})" if cause
       { '$error_type' => cut(error.class), '$error_message' => cut(message, 8192),
-        '$frames' => frames(error) }
+        '$frames' => frames(error, roots) }
     end
 
-    def build(error, context, trail, options)
-      report = exception_fields(error).merge(
+    def build(error, context, trail, options, roots: nil)
+      report = exception_fields(error, roots).merge(
         '$mechanism' => 'exception',
         '$handled' => true, '$fatal' => false, '$repeats' => 0, '$trail' => trail,
         '$environment' => cut(options[:environment] || 'production')

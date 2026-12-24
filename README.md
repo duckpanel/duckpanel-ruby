@@ -111,6 +111,8 @@ Duckpanel.track('preview_opened', {}, ttl: { weeks: 1 })
 
 ## Error capture
 
+Device error frames now send the path relative to the app or gem root when possible and otherwise only the file name instead of the full on-disk path sent in 0.1.0, while server clients still send the full path.
+
 Report exceptions manually. Include only context you want sent with the report.
 
 ```ruby
