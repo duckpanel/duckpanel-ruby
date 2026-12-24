@@ -4,21 +4,31 @@ require_relative 'error_report'
 require_relative 'error_limiter'
 
 module Duckpanel
-  # capture_errors controls automatic handlers only. Manual reports remain available.
+  # Manual and uncaught errors share the same reporting path.
   module ErrorCapture
     def capture_error(exception, context = {})
+      report_error(exception, context, fatal: false)
+    end
+
+    private
+
+    def uncaught(error, context = {})
+      report_error(error, context, fatal: true) if error.is_a?(StandardError)
+    end
+
+    def report_error(exception, context, fatal:)
       trail, snapshot, screen = synchronize { [@trail, @trail.dup, @screen] unless @out }
       return unless trail
 
       report = ErrorReport.build(exception, context, snapshot, @options)
+      report.merge!('$handled' => !fatal, '$fatal' => fatal)
       report['$screen_name'] = screen.dup if screen
-      report = @options[:before_send].call(report) if @options[:before_send]
+      callback = @options[:before_send]
+      report = callback.call(report) if callback
       submit_error(ErrorReport.normalize(report), trail) if report
     rescue StandardError => e
       warning("duckpanel: error capture failed (#{e.class})")
     end
-
-    private
 
     # Reset, consent changes and fork all replace the trail while the hook runs.
     def submit_error(report, trail)

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'English'
 require_relative 'identity'
 require_relative 'tracking'
 require_relative 'device_timing'
@@ -24,7 +25,6 @@ module Duckpanel
     def initialize(key, **options)
       @options = options
       @logger = options.fetch(:logger, Kernel.method(:warn))
-      @auto = Automatic.properties(options[:app_version])
       configure_clocks(options)
       configure_device
       @mutex = Mutex.new
@@ -32,6 +32,7 @@ module Duckpanel
       @key = key
       @transport = Transport.new(options[:endpoint], key, options.fetch(:request_timeout, 30))
       start
+      at_exit { uncaught($ERROR_INFO) } if options[:capture_errors].equal?(true)
     end
 
     def flush(timeout: nil)
@@ -57,6 +58,7 @@ module Duckpanel
     private
 
     def configure_device
+      @auto = Automatic.properties(@options[:app_version])
       configure
       @performance = performance(@options[:performance])
       @performance_sample_rate = sample_rate(@options.fetch(:performance_sample_rate, 1))
