@@ -3,19 +3,22 @@
 module Duckpanel
   # Check track input after all property sources have been merged.
   module Validation
+    RESERVED = %w[$timing $app_start $screen_load $web_vitals $hang $frame_stats $network_stats].freeze
+
     module_function
 
-    def valid?(name, merged_props, logger: Kernel.method(:warn))
-      reason = problem(name, merged_props)
+    def valid?(name, merged_props, logger: Kernel.method(:warn), sdk: false)
+      reason = problem(name, merged_props, sdk: sdk)
       return true unless reason
 
       logger.call("duckpanel: #{reason}; event dropped")
       false
     end
 
-    def problem(name, props)
+    def problem(name, props, sdk: false)
       return 'event name must contain 1 to 255 characters' unless valid_name?(name)
       return "$error is the SDK's own report name" if name == '$error'
+      return "#{name} is the SDK's own event name" if !sdk && RESERVED.include?(name)
       return 'properties must be an object' unless props.is_a?(Hash)
 
       check_properties(props)

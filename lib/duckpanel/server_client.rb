@@ -17,7 +17,6 @@ module Duckpanel
     include ServerTiming
 
     AUTOMATIC = { '$platform' => 'server', '$runtime' => 'ruby', '$runtime_version' => RUBY_VERSION }.freeze
-    RESERVED = %w[$timing $app_start $screen_load $web_vitals $hang $frame_stats $network_stats].freeze
     DEVICE = %w[$session_id $os $os_version $locale $screen $device_model $browser].freeze
 
     def initialize(key, **options)
@@ -40,7 +39,6 @@ module Duckpanel
     def track(id = nil, event = nil, props = {}, ttl: nil, **options)
       synchronize do
         next unless valid_id?(id)
-        next warning("duckpanel: #{event} is the SDK's own event name; event dropped") if RESERVED.include?(event)
 
         merged = @defaults.merge(AUTOMATIC, options.fetch(:scope, {}), props.transform_keys(&:to_s)).except(*DEVICE)
         next unless Validation.valid?(event, merged, logger: method(:warning))
@@ -54,7 +52,6 @@ module Duckpanel
       return unless synchronize { valid_id?(distinct_id) }
 
       report = ErrorReport.build(error, context, [], @options)
-      report['$mechanism'] = 'exception'
       report.merge!('$fatal' => true, '$handled' => false) if fatal
       report = @options[:before_send].call(report) if @options[:before_send]
       submit_error(distinct_id, ErrorReport.normalize(report), scope) if report

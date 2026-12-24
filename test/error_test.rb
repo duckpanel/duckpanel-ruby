@@ -5,6 +5,14 @@ require_relative 'identity_test'
 class ErrorTest < Minitest::Test
   include IdentityFixture
 
+  def test_mechanism
+    seen = []
+    start(before_send: ->(report) { report.tap { seen << report['$mechanism'] } })
+    @client.capture_error(RuntimeError.new('bad'))
+    assert_equal ['exception'], seen
+    assert_equal 'exception', events.first.dig('props', '$mechanism')
+  end
+
   def test_manual
     start(capture_errors: false, release: '2+3', environment: 'development')
     @client.identify('id')

@@ -39,6 +39,7 @@ module Duckpanel
 
     def build(error, context, trail, options)
       report = exception_fields(error).merge(
+        '$mechanism' => 'exception',
         '$handled' => true, '$fatal' => false, '$repeats' => 0, '$trail' => trail,
         '$environment' => cut(options[:environment] || 'production')
       )

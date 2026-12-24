@@ -51,7 +51,7 @@ module Duckpanel
       return warning('duckpanel: timer duration out of range') unless ms.between?(0, 86_400_000)
 
       merged = timer_properties(props.nil? ? {} : props, name, ms)
-      return unless merged && Validation.valid?('$timing', merged, logger: method(:warning))
+      return unless merged && Validation.valid?('$timing', merged, logger: method(:warning), sdk: true)
 
       enqueue(id, '$timing', merged, @clock.call, nil)
     end

@@ -19,6 +19,17 @@ end
 class IdentityTest < Minitest::Test
   include IdentityFixture
 
+  def test_reserved_names
+    start
+    names = %w[$timing $app_start $screen_load $web_vitals $hang $frame_stats $network_stats]
+    names.each { |name| @client.track(name) }
+    @client.track('$error')
+    @client.track('valid')
+    expected = names.map { |name| "duckpanel: #{name} is the SDK's own event name; event dropped" }
+    assert_equal expected + ["duckpanel: $error is the SDK's own report name; event dropped"], @warnings
+    assert_equal(['valid'], events.map { |item| item['event'] })
+  end
+
   def test_identity
     start
     anon = @client.distinct_id
