@@ -7,14 +7,14 @@ $stdout.sync = true
 hello = {
   sdk: Duckpanel::SDK_NAME,
   version: Duckpanel::VERSION,
-  contract: '1.2',
+  contract: '1.3',
   capabilities: %w[storage sync_storage gzip exceptions instances await_flush],
   skips: {
     'C-PLAT-1' => 'Headless Ruby has no browser or phone metadata.',
     'C-PLAT-5' => 'Ruby has no standard host application version.',
     'C-PLAT-8' => 'Shell lifecycle notifications require native tests.',
     'C-PLAT-9' => 'Ruby has no browser page lifecycle.',
-    'C-PLAT-11' => 'The core captures errors manually. Automatic hooks require native tests.',
+    'C-PLAT-11' => "Uncaught error hooks are covered by the SDK's own tests.",
     'C-PLAT-12' => 'The core has no console capture hook.',
     'C-PLAT-13' => 'Ruby has no browser location or engine editor signal.'
   }
@@ -33,9 +33,12 @@ end
 def initialize_client(command, options)
   options[:flush_interval] = options.delete(:flush_interval_ms) / 1000.0 if options.key?(:flush_interval_ms)
   @client = Duckpanel.init(command['key'], **options,
+                           monotonic_clock: -> { @now },
                            storage_directory: ENV.fetch('DUCKPANEL_CONFORMANCE_STATE_DIR'),
                            logger: ->(message) { emit(warning: message) })
 end
+
+@now = 0.0
 
 COMMANDS = {
   'init' => ->(c) { initialize_client(c, c.fetch('options', {}).transform_keys(&:to_sym)) },
@@ -51,7 +54,21 @@ COMMANDS = {
   'opt_out' => ->(_) { Duckpanel.opt_out },
   'opt_in' => ->(_) { Duckpanel.opt_in },
   'has_opted_out' => ->(_) { Duckpanel.opted_out? },
-  'capture_error' => ->(c) { Duckpanel.capture_error(RuntimeError.new(c['message']), c.fetch('context', {})) },
+  'clock' => ->(c) { @now += c['advance_ms'] },
+  'time' => ->(c) { Duckpanel.time(c['name']) },
+  'time_end' => ->(c) { Duckpanel.time_end(c['name'], c.fetch('props', {})) },
+  'screen' => ->(c) { Duckpanel.screen(c['name']) },
+  'route' => ->(c) { Duckpanel.screen(Duckpanel.route_name(c['path'])) },
+  'route_name' => ->(c) { Duckpanel.route_name(c['route']) },
+  'capture_error' => lambda { |c|
+    error = RuntimeError.new(c['message'])
+    context = c.fetch('context', {})
+    if c['unhandled']
+      @client.send(:uncaught, error, context)
+    else
+      Duckpanel.capture_error(error, context)
+    end
+  },
   'flush' => ->(_) { Duckpanel.flush },
   'background' => ->(_) {}, # No shell notifications in the core.
   'close' => ->(_) { @client&.close },
@@ -66,7 +83,7 @@ def answer(command)
   name = command['cmd']
   handler = COMMANDS.fetch(name) { raise ArgumentError, "Unknown command: #{name}" }
   result = handler.call(command)
-  value = result if %w[has_opted_out ttl_days endpoint].include?(name)
+  value = result if %w[has_opted_out ttl_days endpoint route_name].include?(name)
   emit(id: command['id'], ok: true, value: value)
 rescue StandardError => e
   emit(id: command['id'], ok: false, error: e.message)

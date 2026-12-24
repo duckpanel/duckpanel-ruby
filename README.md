@@ -1,6 +1,6 @@
 # Duckpanel Ruby SDK
 
-The [device client](docs/conformance/contract-1.2.txt) meets contract 1.2 and the [server client](docs/conformance/contract-1.3-server.txt) meets contract 1.3 (untagged suite).
+The [device client](docs/conformance/contract-1.3.txt) and the [server client](docs/conformance/contract-1.3-server.txt) meet contract 1.3 (untagged suite).
 
 ## Quick start
 
@@ -52,6 +52,26 @@ Duckpanel.track('export_completed', { format: 'csv', rows: 42 })
 
 A worker sends batches in the background. For short-lived jobs, `Duckpanel.flush(timeout: 5)` waits up to five seconds for currently due attempts. Retries scheduled for later stay queued. The default client also flushes on normal process exit.
 
+`track` rejects the SDK's reserved event names `$timing`, `$app_start`, `$screen_load`, `$web_vitals`, `$hang`, `$frame_stats` and `$network_stats`.
+
+## Timings
+
+```ruby
+Duckpanel.time('import')
+n = import_rows
+Duckpanel.time_end('import', rows: n)
+```
+
+Timings use a monotonic clock and report whole milliseconds without super properties. Up to 100 timers can run at once. The SDK warns on misuse and drops timings over 24 hours.
+
+## Screens
+
+`Duckpanel.screen(name)` sends the name as given. Keep IDs out and use at most 200 characters. For paths, use `Duckpanel.screen(Duckpanel.route_name(path))`.
+
+## Performance options
+
+`Duckpanel.init` accepts `performance:` and `performance_sample_rate:` for compatibility with other SDKs. Ruby collects no automatic performance measurements.
+
 ## Offline storage
 
 Each process keeps its own locked state file. Before `track` returns, it appends the queued event and its sequence number to `<state>.journal` as one compact JSON line. The first pending event sets a snapshot deadline about 100 ms later. Events tracked in that window share a snapshot.
@@ -101,6 +121,10 @@ rescue StandardError => error
   raise
 end
 ```
+
+Reports include `$mechanism: "exception"` and the current `$screen_name` when set.
+
+Set `capture_errors: true` at initialization to report the uncaught error that ends the process. The hook ignores `Interrupt`, `SystemExit` and signals. Ruby's output and exit behavior stay the same.
 
 ## Server
 
@@ -184,5 +208,5 @@ One process serves many users, so the client remembers no identity between calls
 
 ### Conformance
 
-- [Device report](docs/conformance/contract-1.2.txt) — contract 1.2, 50 PASS, 0 FAIL, 5 SKIP. The report documents the five headless Ruby skips.
+- [Device report](docs/conformance/contract-1.3.txt) — contract 1.3 (untagged suite), 59 PASS, 0 FAIL, 18 SKIP. Skips cover five headless platform cases and unsupported capabilities (native frames, app start, frames, network, hangs, exit reasons and screenshots).
 - [Server report](docs/conformance/contract-1.3-server.txt) — contract 1.3 (untagged suite), 46 PASS, 0 FAIL, 1 SKIP. C-SRV-8 (`per_request`) skips because Ruby runs a long-lived process with no built-in request-end hook. The background worker flushes across requests.
