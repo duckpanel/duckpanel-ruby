@@ -19,7 +19,7 @@ module Duckpanel
   end
 
   %i[track identify register set_user_properties set_once increment reset flush opt_out opt_in
-     opted_out? capture_error].each do |name|
+     opted_out? capture_error time time_end].each do |name|
     define_singleton_method(name) do |*args, **options|
       return @client.public_send(name, *args, **options) if @client
 

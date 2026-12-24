@@ -70,6 +70,7 @@ module Duckpanel
     def consent(out)
       synchronize do
         @choice = @out = out
+        @timers.clear if out
         @chosen_at = Process.clock_gettime(Process::CLOCK_REALTIME, :nanosecond)
         @trail = []
         @outbox = Outbox.new({}, @limit) if out

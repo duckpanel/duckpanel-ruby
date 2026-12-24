@@ -2,6 +2,7 @@
 
 require_relative 'identity'
 require_relative 'tracking'
+require_relative 'device_timing'
 require_relative 'error_capture'
 require_relative 'delivery'
 require_relative 'settings'
@@ -17,13 +18,14 @@ module Duckpanel
     include Settings
     include Identity
     include Tracking
+    include DeviceTiming
     include ErrorCapture
 
     def initialize(key, **options)
       @options = options
       @logger = options.fetch(:logger, Kernel.method(:warn))
       @auto = Automatic.properties(options[:app_version])
-      @clock = options.fetch(:clock, Time.method(:now))
+      configure_clocks(options)
       configure
       @mutex = Mutex.new
       @changed = ConditionVariable.new
@@ -53,6 +55,12 @@ module Duckpanel
     end
 
     private
+
+    def configure_clocks(options)
+      @clock = options.fetch(:clock, Time.method(:now))
+      @timers = {}
+      @monotonic = Timing.monotonic(options)
+    end
 
     def start
       @pid = Process.pid
