@@ -279,11 +279,31 @@ class ServerCaptureTest < Minitest::Test
     assert_empty @requests
   end
 
-  def adapter_replies
+  def adapter_replies(commands = error_commands)
     out, err, status = Open3.capture3(RbConfig.ruby, '-Ilib', 'conformance/server_adapter.rb',
-                                      stdin_data: error_commands)
+                                      stdin_data: commands)
     assert status.success?, err
     out.lines.map { |line| JSON.parse(line) }
+  end
+
+  def test_adapter_timing
+    replies = adapter_replies(timing_commands)
+    refute(replies.any? { |reply| reply['ok'] == false })
+    assert_equal '0', replies[2]['value']
+    event = batch['events'].first
+    assert_equal '$timing', event['event']
+    assert_equal 42, event.dig('props', '$duration_ms')
+  end
+
+  def timing_commands
+    <<~JSON
+      {"cmd":"init","key":"key","options":{"endpoint":"#{@endpoint}"}}
+      {"cmd":"time","distinct_id":"u","name":"import"}
+      {"cmd":"clock","advance_ms":42}
+      {"cmd":"time_end","timer":"0"}
+      {"cmd":"flush"}
+      {"cmd":"close"}
+    JSON
   end
 
   def test_adapter_capture_error_id_order

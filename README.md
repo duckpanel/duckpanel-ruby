@@ -1,6 +1,6 @@
 # Duckpanel Ruby SDK
 
-Meets duckpanel contract 1.2. See the [device report](docs/conformance/contract-1.2.txt) and [server report](docs/conformance/contract-1.2-server.txt).
+The [device client](docs/conformance/contract-1.2.txt) meets contract 1.2 and the [server client](docs/conformance/contract-1.3-server.txt) meets contract 1.3 (untagged suite).
 
 ## Quick start
 
@@ -135,6 +135,8 @@ client.increment('user_123', 'exports', 1)
 
 For imports, pass `time:` to `track` in Unix milliseconds. Otherwise the client uses the server clock.
 
+On the server, `track` refuses `$error`, `$timing`, `$app_start`, `$screen_load`, `$web_vitals`, `$hang`, `$frame_stats` and `$network_stats`.
+
 ### Request context
 
 Use `client.context(distinct_id, props)` or `Duckpanel::ServerClient.context(distinct_id, props)` to create a handle for one request. Concurrent handles keep their IDs and properties separate.
@@ -147,6 +149,16 @@ handle.track('export_approved', { format: 'pdf' }, distinct_id: 'user_456')
 
 An explicit `distinct_id:` overrides the bound ID for that call only. Properties merge in order from `default_props`, automatic properties, context properties and finally caller properties. Later values win.
 
+### Timings
+
+```ruby
+timer = client.time(user_id, 'import')
+n = import_rows
+timer.end(rows: n)
+```
+
+`context.time(name)` uses the bound ID. Timings use whole milliseconds from a monotonic clock and omit default and context properties. The client warns and drops timings over 24 hours. A second `end` warns and sends nothing. If the client refuses `time`, it returns a timer that does nothing.
+
 ### Error capture
 
 ```ruby
@@ -156,7 +168,7 @@ handle.capture_error(error) # Uses the handle's ID.
 
 `capture_error` uses a valid `distinct_id:` supplied on the call first, then the context handle's ID, then the fixed literal `$server` if neither is present. Automatic hooks also use `$server`. Every SDK uses the same value. The client never generates or stores it as an identity. An explicit empty or non-string ID warns and drops the report, even on a handle.
 
-Reports include `$trail: []` and default to the `production` environment. At initialization, set `environment:` and `release:` or pass a `before_send:` callback that returns the edited report or `nil` to discard it. Automatic capture is off by default. Set `capture_errors: true` to chain existing handlers and preserve Ruby's crash behavior.
+Reports include `$mechanism: "exception"` and `$trail: []`. Frames use Ruby’s 1-based line numbers and omit columns because Ruby backtraces provide none. Reports default to the `production` environment. At initialization, set `environment:` and `release:` or pass a `before_send:` callback that returns the edited report or `nil` to discard it. Automatic capture is off by default. Set `capture_errors: true` to chain existing handlers. It never reports `Interrupt`, `SystemExit` or signals and leaves Ruby's exit behavior unchanged.
 
 ### Shutdown
 
@@ -168,7 +180,7 @@ The SDK installs a SIGTERM handler only when the previous handler was `DEFAULT` 
 
 One process serves many users, so the client remembers no identity between calls. It has no `identify`, `reset`, `register`, `opt_out`, `opt_in` or sessions. It omits device metadata such as `$os`, `$locale`, `$screen` and `$session_id`. All state stays in memory. Nothing is written to disk, so unsent events are lost when the process exits.
 
-### Contract 1.2 conformance
+### Conformance
 
-- [Device report](docs/conformance/contract-1.2.txt) — 50 PASS, 0 FAIL, 5 SKIP. The report documents the five headless Ruby skips.
-- [Server report](docs/conformance/contract-1.2-server.txt) — 41 PASS, 0 FAIL, 1 SKIP. C-SRV-8 (`per_request`) skips because Ruby runs a long-lived process with no built-in request-end hook. The background worker flushes across requests.
+- [Device report](docs/conformance/contract-1.2.txt) — contract 1.2, 50 PASS, 0 FAIL, 5 SKIP. The report documents the five headless Ruby skips.
+- [Server report](docs/conformance/contract-1.3-server.txt) — contract 1.3 (untagged suite), 46 PASS, 0 FAIL, 1 SKIP. C-SRV-8 (`per_request`) skips because Ruby runs a long-lived process with no built-in request-end hook. The background worker flushes across requests.

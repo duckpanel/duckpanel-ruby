@@ -6,12 +6,14 @@ require 'duckpanel'
 $stdout.sync = true
 SERVER = Duckpanel::ServerClient
 @handles = {}
+@timers = {}
+@now = 0.0
 
 def emit(**message)
   $stdout.write("#{JSON.generate(message)}\n")
 end
 
-emit(hello: { sdk: Duckpanel::SDK_NAME, version: Duckpanel::VERSION, contract: '1.2',
+emit(hello: { sdk: Duckpanel::SDK_NAME, version: Duckpanel::VERSION, contract: '1.3',
               capabilities: %w[server context signals gzip exceptions instances await_flush], skips: {} })
 
 def SERVER.warn(message)
@@ -22,6 +24,7 @@ def initialize_client(command)
   options = command.fetch('options', {}).transform_keys(&:to_sym)
   options[:flush_interval] = options.delete(:flush_interval_ms) / 1000.0 if options.key?(:flush_interval_ms)
   SERVER.init(command['key'], **options,
+              monotonic_clock: -> { @now },
               logger: ->(message) { emit(warning: message) })
 end
 
@@ -48,6 +51,13 @@ end
 COMMANDS = {
   'init' => method(:initialize_client),
   'context' => method(:context_handle),
+  'clock' => ->(c) { @now += c['advance_ms'] },
+  'time' => lambda { |c|
+    handle = @timers.size.to_s
+    @timers[handle] = dispatch(c, :time, c['name'])
+    handle
+  },
+  'time_end' => ->(c) { @timers.fetch(c['timer']).end(c['props']) },
   'track' => lambda { |c|
     options = c.fetch('options', {}).merge(c)
     dispatch(options, :track, c['event'], c.fetch('props', {}), **options.slice('time', 'ttl').transform_keys(&:to_sym))
@@ -74,7 +84,7 @@ def answer(line)
   id = command['id']
   name = command['cmd']
   result = COMMANDS.fetch(name) { raise ArgumentError, "unsupported command: #{name}" }.call(command)
-  value = result if %w[context ttl_days endpoint].include?(name)
+  value = result if %w[context time ttl_days endpoint].include?(name)
   emit(id: id, ok: true, value: value)
   name == 'close'
 rescue StandardError => e
