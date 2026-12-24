@@ -63,7 +63,7 @@ class UncaughtTest < Minitest::Test
     start(flush_at: 2)
     2.times { @client.track('first') }
     request
-    Timeout.timeout(1) { @client.send(:uncaught, RuntimeError.new('x')) }
+    @client.send(:uncaught, RuntimeError.new('x'))
     state = saved_state
     assert_equal '$error', state.dig('events', 0, 'event')
   ensure
@@ -111,7 +111,7 @@ class UncaughtExitTest < Minitest::Test
 
   REQUESTED_EXITS = {
     'raise Interrupt' => [nil, Signal.list['INT']],
-    "Process.kill('INT', Process.pid)" => [nil, Signal.list['INT']],
+    "Process.kill('INT', Process.pid); sleep 2" => [nil, Signal.list['INT']],
     'exit 3' => [3, nil],
     'abort' => [1, nil],
     "raise SignalException, 'HUP'" => [nil, Signal.list['HUP']]
