@@ -20,6 +20,24 @@ end
 class ServerClientTest < Minitest::Test
   include ServerFixture
 
+  def test_reserved_error_properties
+    server(default_props: { '$session_start' => true })
+    @sdk.context('u', { '$groups' => 1 }).capture_error(RuntimeError.new('oops'))
+    @sdk.flush
+    assert_empty batch['events'].first['props'].slice('$session_start', '$groups')
+    assert_equal 1, @warnings.size
+  end
+
+  def test_reserved_properties
+    server(default_props: { '$session_start' => true })
+    context = @sdk.context('u', { '$referrer_host' => 'x' })
+    context.track('a', { '$groups' => 1 })
+    @sdk.flush
+    props = batch['events'].first['props']
+    assert_empty props.slice('$session_start', '$referrer_host', '$groups')
+    assert_equal 1, @warnings.size
+  end
+
   def test_invalid_ids
     server
     %i[identify reset register opt_out opt_in].each { |name| refute_respond_to @sdk, name }

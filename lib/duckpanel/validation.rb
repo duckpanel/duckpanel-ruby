@@ -5,7 +5,18 @@ module Duckpanel
   module Validation
     RESERVED = %w[$timing $app_start $screen_load $web_vitals $hang $frame_stats $network_stats].freeze
 
+    RESERVED_PROPERTIES = %w[$session_start $groups $referrer_host $utm_source $utm_medium
+                             $utm_campaign $utm_term $utm_content].freeze
+
     module_function
+
+    def drop_reserved(props, logger)
+      names = props.keys & RESERVED_PROPERTIES
+      return props if names.empty?
+
+      logger.call("duckpanel: #{names.join(', ')} reserved; property dropped")
+      props.except(*names)
+    end
 
     def valid?(name, merged_props, logger: Kernel.method(:warn), sdk: false)
       reason = problem(name, merged_props, sdk: sdk)

@@ -54,11 +54,17 @@ module Duckpanel
       props = block_given? ? yield(session, time) : merged(properties, session)
       return unless block_given? ? props : Validation.valid?(event, props, logger: method(:warning))
 
+      props['$session_start'] = true unless session == @marked
+      append_event(event, props, properties, time, ttl)
+      @marked = session
+      @session = session
+      @last_event = time
+    end
+
+    def append_event(event, props, properties, time, ttl)
       days = TTL.for_event(event, time, @ttl, ttl, logger: method(:warning))
       item = Wire.event(event, (time.to_r * 1000).floor, @id, props, ttl_days: days)
       append(item, properties)
-      @session = session
-      @last_event = time
     end
 
     def session_at(time)
@@ -68,7 +74,8 @@ module Duckpanel
     def merged(properties, session)
       return properties unless properties.is_a?(Hash)
 
-      @super_props.merge(@auto, { '$session_id' => session }, properties.transform_keys(&:to_s))
+      caller_props = Validation.drop_reserved(properties.transform_keys(&:to_s), method(:warning))
+      @super_props.merge(@auto, { '$session_id' => session }, caller_props)
     end
 
     def append(item, properties)

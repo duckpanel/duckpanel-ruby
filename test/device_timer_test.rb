@@ -76,7 +76,7 @@ class DeviceTimerTest < Minitest::Test
     @client.time_end('a', x: 1)
     props = events.first['props']
     automatic = @client.instance_variable_get(:@auto).slice('$platform', '$os', '$os_version', '$app_version')
-    assert_equal (automatic.keys + %w[$name $duration_ms x $session_id]).sort, props.keys.sort
+    assert_equal (automatic.keys + %w[$name $duration_ms x $session_id $session_start]).sort, props.keys.sort
     refute_equal 'super', props['$platform']
   end
 

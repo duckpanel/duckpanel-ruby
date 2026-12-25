@@ -41,6 +41,7 @@ module Duckpanel
         next unless valid_id?(id)
 
         merged = @defaults.merge(@automatic, options.fetch(:scope, {}), props.transform_keys(&:to_s)).except(*DEVICE)
+        merged = Validation.drop_reserved(merged, method(:warning))
         next unless Validation.valid?(event, merged, logger: method(:warning))
 
         time = options[:time]
@@ -108,7 +109,9 @@ module Duckpanel
 
         report.merge!('$repeats' => repeats, '$trail' => [])
         props = ErrorReport.budget(report.except(*DEVICE), @automatic.merge(scope.except(*DEVICE)), @defaults)
-        enqueue(id, '$error', props, time, nil) if props
+        next unless props
+
+        enqueue(id, '$error', Validation.drop_reserved(props, method(:warning)), time, nil)
       end
     end
 

@@ -25,7 +25,8 @@ module Duckpanel
       synchronize do
         next if @out
 
-        @super_props.merge!(JSON.parse(JSON.generate(properties.transform_keys(&:to_s))))
+        props = Validation.drop_reserved(properties.transform_keys(&:to_s), method(:warning))
+        @super_props.merge!(JSON.parse(JSON.generate(props)))
         save
       end
     end
@@ -98,7 +99,7 @@ module Duckpanel
 
       @id = state['id']
       @anon = state.fetch('anon', @id)
-      @super_props = state.fetch('super', {})
+      @super_props = Validation.drop_reserved(state.fetch('super', {}), method(:warning))
     end
 
     def restore_choice(state)
