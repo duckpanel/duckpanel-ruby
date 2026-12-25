@@ -54,7 +54,6 @@ module Duckpanel
       props = block_given? ? yield(session, time) : merged(properties, session)
       return unless block_given? ? props : Validation.valid?(event, props, logger: method(:warning))
 
-      props['$session_start'] = true unless session == @marked
       append_event(event, props, properties, time, ttl)
       @marked = session
       @session = session
@@ -73,6 +72,7 @@ module Duckpanel
 
     def automatic_props(session, groups = @groups)
       props = @auto.merge('$session_id' => session)
+      props['$session_start'] = true if session != @marked
       props['$groups'] = groups.dup unless groups.empty?
       props
     end

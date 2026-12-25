@@ -90,3 +90,48 @@ class SessionTest < Minitest::Test
     assert_empty second.slice(*keys)
   end
 end
+
+class SessionPropertyLimitTest < Minitest::Test
+  include LocalServer
+
+  def limit_props(timing: false)
+    auto = @client.instance_variable_get(:@auto)
+    count = timing ? auto.slice(*Duckpanel::DeviceTiming::TIMING_AUTOMATIC).size + 3 : auto.size + 1
+    Array.new(255 - count) { |i| ["key#{i}", i] }.to_h
+  end
+
+  def assert_first_event_dropped
+    @client.track('next')
+    @client.flush
+    events = batch['events']
+    event, *rest = events
+    assert_match(/more than 255 properties; event dropped/, @warnings.first)
+    assert_operator event['props'].size, :<=, 255
+    assert_empty rest
+    assert_equal 'next', event['event']
+    assert_equal true, event['props']['$session_start']
+  end
+
+  def test_first_event_at_property_limit
+    start
+    @client.track('full', limit_props)
+    assert_first_event_dropped
+  end
+
+  def test_first_timer_at_property_limit
+    start
+    @client.time('job')
+    @client.time_end('job', limit_props(timing: true))
+    assert_first_event_dropped
+  end
+
+  def test_second_event_at_property_limit
+    start
+    @client.track('first')
+    @client.track('full', limit_props)
+    @client.flush
+    props = batch['events'].fetch(1)['props']
+    assert_equal 255, props.size
+    refute props.key?('$session_start')
+  end
+end
