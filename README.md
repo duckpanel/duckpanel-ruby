@@ -52,7 +52,13 @@ Duckpanel.track('export_completed', { format: 'csv', rows: 42 })
 
 A worker sends batches in the background. For short-lived jobs, `Duckpanel.flush(timeout: 5)` waits up to five seconds for currently due attempts. Retries scheduled for later stay queued. The default client also flushes on normal process exit.
 
-`track` rejects the SDK's reserved event names `$timing`, `$app_start`, `$screen_load`, `$web_vitals`, `$hang`, `$frame_stats` and `$network_stats`.
+At initialization, set `release:`, `update_id:` and `environment:` to include `$release`, `$update_id` and a non-production `$environment` on every event, including `$timing`. Errors always include `$environment`, even in production.
+
+The first event of each session carries `$session_start: true`. Ordinary events include the current `$screen_name` when set.
+
+`track` rejects the SDK's reserved event names `$timing`, `$app_start`, `$screen_load`, `$web_vitals`, `$hang`, `$frame_stats`, `$network_stats` and `$group_set`.
+
+Both clients warn and drop caller-supplied values for `$session_start`, `$groups`, `$referrer_host`, `$utm_source`, `$utm_medium`, `$utm_campaign`, `$utm_term` and `$utm_content`. This includes registered super properties, server `default_props` and context properties.
 
 ## Timings
 
@@ -89,6 +95,12 @@ Duckpanel.identify('user_123')
 Duckpanel.set_user_properties({ plan: 'pro' })
 Duckpanel.reset # Start a new anonymous identity on sign-out.
 ```
+
+## Groups
+
+`Duckpanel.group(type, id, properties = nil)` remembers one ID per type across launches. Use up to five types, each 1–40 characters from `a-z`, `0-9` and `_`. IDs are strings of 1–255 characters.
+
+Events and errors include remembered groups in `$groups`. Pass a properties hash to send `$group_set`. Pass `nil` as the ID to forget a type. `reset` forgets all groups and `opt_out` keeps them.
 
 ## Opt-out
 
@@ -163,7 +175,15 @@ client.increment('user_123', 'exports', 1)
 
 For imports, pass `time:` to `track` in Unix milliseconds. Otherwise the client uses the server clock.
 
-On the server, `track` refuses `$error`, `$timing`, `$app_start`, `$screen_load`, `$web_vitals`, `$hang`, `$frame_stats` and `$network_stats`.
+On the server, `track` refuses `$error`, `$timing`, `$app_start`, `$screen_load`, `$web_vitals`, `$hang`, `$frame_stats`, `$network_stats` and `$group_set`.
+
+The server uses the same release fields as the device on every event, including `$timing`. Initialization options override `default_props`. Context and caller values take precedence over both.
+
+### Groups
+
+Pass `groups: { type => id }` to `track` to include `$groups` on that event only. The same type, ID and count limits apply as on the device. An invalid map triggers a warning and the event goes out without groups.
+
+`client.group(distinct_id, type, id, properties)` sends `$group_set` only when you supply a properties hash. The server remembers no groups.
 
 ### Request context
 
@@ -212,5 +232,5 @@ One process serves many users, so the client remembers no identity between calls
 
 ### Conformance
 
-- [Device report](docs/conformance/contract-1.3.txt) — contract 1.3 (untagged suite), 59 PASS, 0 FAIL, 18 SKIP. Skips cover five headless platform cases and unsupported capabilities (native frames, app start, frames, network, hangs, exit reasons and screenshots).
-- [Server report](docs/conformance/contract-1.3-server.txt) — contract 1.3 (untagged suite), 46 PASS, 0 FAIL, 1 SKIP. C-SRV-8 (`per_request`) skips because Ruby runs a long-lived process with no built-in request-end hook. The background worker flushes across requests.
+- [Device report](docs/conformance/contract-1.3.txt) — contract 1.3 (untagged suite), 65 PASS, 0 FAIL, 22 SKIP. Skips cover five headless platform cases and unsupported capabilities (native frames, app start, frames, network, hangs, exit reasons and screenshots). `web_source` and rage clicks also skip because they do not apply to Ruby.
+- [Server report](docs/conformance/contract-1.3-server.txt) — contract 1.3 (untagged suite), 49 PASS, 0 FAIL, 1 SKIP. C-SRV-8 (`per_request`) skips because Ruby runs a long-lived process with no built-in request-end hook. The background worker flushes across requests.
