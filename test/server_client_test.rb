@@ -17,6 +17,47 @@ module ServerFixture
   end
 end
 
+class ServerGroupsTest < Minitest::Test
+  include ServerFixture
+
+  def test_per_call_groups
+    server
+    @sdk.track('u', 'with', {}, groups: { company: 'acme' })
+    @sdk.track('u', 'without')
+    @sdk.track('u', 'invalid', {}, groups: { 'Company' => 'acme' })
+    @sdk.context('u').increment('views', groups: { 'company' => 'other' })
+    @sdk.flush
+    groups = batch['events'].map { |event| event['props']['$groups'] }
+    assert_equal [{ 'company' => 'acme' }, nil, nil, { 'company' => 'other' }], groups
+    assert_equal 1, @warnings.size
+  end
+
+  def test_group_set
+    server(release: '1')
+    assert_nil @sdk.group('user-2', 'company', 'acme', { plan: 'pro' })
+    @sdk.flush
+    event = batch['events'].first
+    assert_equal ['$group_set', 'user-2'], event.values_at('event', 'distinct_id')
+    assert_equal ['company', 'acme', { 'plan' => 'pro' }, '1'],
+                 event['props'].values_at('$group_type', '$group_id', '$set', '$release')
+    refute event['props'].key?('$groups')
+    assert_empty @warnings
+  end
+
+  def test_ignored_groups
+    server
+    @sdk.group('u', 'company', 'acme')
+    assert_empty @warnings
+    @sdk.group('u', 'Company', 'acme')
+    @sdk.group('u', 'company', nil, {})
+    @sdk.group('', 'company', 'acme', {})
+    @sdk.track('u', '$group_set')
+    @sdk.flush
+    assert_equal 4, @warnings.size
+    assert_empty @requests
+  end
+end
+
 class ServerClientTest < Minitest::Test
   include ServerFixture
 
@@ -414,7 +455,7 @@ class ServerFacadeTest < Minitest::Test
   end
 
   def test_before_init
-    %i[track set_user_properties set_once increment capture_error flush shutdown context].each do |name|
+    %i[track group set_user_properties set_once increment capture_error flush shutdown context].each do |name|
       assert_output('', /before init/) { assert_nil @facade.public_send(name) }
     end
   end

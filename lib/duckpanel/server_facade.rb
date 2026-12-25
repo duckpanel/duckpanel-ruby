@@ -12,7 +12,7 @@ module Duckpanel
       end
     end
 
-    %i[track set_user_properties set_once increment capture_error flush shutdown context time].each do |name|
+    %i[track group set_user_properties set_once increment capture_error flush shutdown context time].each do |name|
       define_method(name) do |*args, **options|
         return @client.public_send(name, *args, **options) if @client
 

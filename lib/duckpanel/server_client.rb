@@ -6,18 +6,67 @@ require_relative 'server_lifecycle'
 require_relative 'server_timer'
 
 module Duckpanel
+  # Server accounts apply to one event only.
+  module ServerEvents
+    DEVICE = %w[$session_id $os $os_version $locale $screen $device_model $browser].freeze
+
+    def track(id = nil, event = nil, props = {}, **options)
+      synchronize do
+        next unless valid_id?(id)
+
+        record(id, event, props, options)
+      end
+    end
+
+    def group(id, type, group_id, properties = nil)
+      synchronize do
+        next unless valid_id?(id)
+
+        reason = group_id.nil? ? 'invalid group id' : Groups.problem(type, group_id, properties)
+        next warning("duckpanel: #{reason}; group ignored") if reason
+        next unless properties
+
+        fields = { '$group_type' => type, '$group_id' => group_id, '$set' => properties }
+        record(id, '$group_set', fields, {}, sdk: true)
+      end
+      nil
+    end
+
+    private
+
+    def record(id, event, props, options, sdk: false)
+      merged = @defaults.merge(@automatic, options.fetch(:scope, {}), props.transform_keys(&:to_s)).except(*DEVICE)
+      merged = Validation.drop_reserved(merged, method(:warning))
+      add_groups(merged, options[:groups])
+      return unless Validation.valid?(event, merged, logger: method(:warning), sdk: sdk)
+
+      time = options[:time]
+      enqueue(id, event, merged, time.nil? ? @clock.call : Time.at(0, time, :millisecond), options[:ttl])
+    end
+
+    def add_groups(props, groups)
+      return if groups.nil?
+
+      groups = groups.transform_keys(&:to_s) if groups.is_a?(Hash)
+      reason = Groups.map_problem(groups)
+      return warning("duckpanel: #{reason}; groups ignored") if reason
+
+      props['$groups'] = groups
+    end
+  end
+
   # One in-memory delivery queue shared by independent requests.
   class ServerClient
     extend ServerFacade
     include Settings
     extend ClientConstruction
     include Delivery
+    include ServerEvents
     include ServerUpdates
     include ServerLifecycle
     include ServerTiming
 
     AUTOMATIC = { '$platform' => 'server', '$runtime' => 'ruby', '$runtime_version' => RUBY_VERSION }.freeze
-    DEVICE = %w[$session_id $os $os_version $locale $screen $device_model $browser].freeze
 
     def initialize(key, **options)
       @options = options
@@ -34,19 +83,6 @@ module Duckpanel
 
     def context(id = nil, props = {})
       synchronize { ServerContext.new(self, valid_id?(id) ? id : nil, props) }
-    end
-
-    def track(id = nil, event = nil, props = {}, ttl: nil, **options)
-      synchronize do
-        next unless valid_id?(id)
-
-        merged = @defaults.merge(@automatic, options.fetch(:scope, {}), props.transform_keys(&:to_s)).except(*DEVICE)
-        merged = Validation.drop_reserved(merged, method(:warning))
-        next unless Validation.valid?(event, merged, logger: method(:warning))
-
-        time = options[:time]
-        enqueue(id, event, merged, time.nil? ? @clock.call : Time.at(0, time, :millisecond), ttl)
-      end
     end
 
     def capture_error(error, distinct_id: '$server', context: {}, scope: {}, fatal: false)

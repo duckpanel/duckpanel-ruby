@@ -14,7 +14,7 @@ def emit(**message)
 end
 
 emit(hello: { sdk: Duckpanel::SDK_NAME, version: Duckpanel::VERSION, contract: '1.3',
-              capabilities: %w[server context signals gzip exceptions instances await_flush release_on_events],
+              capabilities: %w[server context signals gzip exceptions instances await_flush release_on_events groups],
               skips: {} })
 
 def SERVER.warn(message)
@@ -59,9 +59,11 @@ COMMANDS = {
     handle
   },
   'time_end' => ->(c) { @timers.fetch(c['timer']).end(c['props']) },
+  'group' => ->(c) { SERVER.group(c['distinct_id'], c['type'], c['group_id'], c['props']) },
   'track' => lambda { |c|
     options = c.fetch('options', {}).merge(c)
-    dispatch(options, :track, c['event'], c.fetch('props', {}), **options.slice('time', 'ttl').transform_keys(&:to_sym))
+    dispatch(options, :track, c['event'], c.fetch('props', {}),
+             **options.slice('time', 'ttl', 'groups').transform_keys(&:to_sym))
   },
   'set' => ->(c) { dispatch(c, :set_user_properties, c['props']) },
   'set_once' => ->(c) { dispatch(c, :set_once, c['props']) },
