@@ -58,7 +58,7 @@ module Duckpanel
     private
 
     def configure_device
-      @auto = Automatic.properties(@options[:app_version])
+      @auto = Automatic.properties(@options[:app_version]).merge(Automatic.release(@options))
       configure
       @performance = performance(@options[:performance])
       @performance_sample_rate = sample_rate(@options.fetch(:performance_sample_rate, 1))

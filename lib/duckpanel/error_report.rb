@@ -47,7 +47,7 @@ module Duckpanel
         '$handled' => true, '$fatal' => false, '$repeats' => 0, '$trail' => trail,
         '$environment' => cut(options[:environment] || 'production')
       )
-      report['$release'] = cut(options[:release]) unless options[:release].to_s.empty?
+      report.merge!(Automatic.release(options).transform_values { |value| cut(value) })
       report['$context'] = copy_context(context) if context.is_a?(Hash)
       JSON.parse(JSON.generate(report.compact))
     end

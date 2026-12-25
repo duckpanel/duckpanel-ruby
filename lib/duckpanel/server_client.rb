@@ -24,8 +24,8 @@ module Duckpanel
       @logger = options.fetch(:logger, Kernel.method(:warn))
       configure_clocks(options)
       configure
+      configure_properties
       @timeout = clamp(:shutdown_timeout_ms, 5000, 0, 60_000) / 1000.0
-      @defaults = default_properties
       @transport = Transport.new(options[:endpoint], key, options.fetch(:request_timeout, 30))
       @mutex = Mutex.new
       start
@@ -40,7 +40,7 @@ module Duckpanel
       synchronize do
         next unless valid_id?(id)
 
-        merged = @defaults.merge(AUTOMATIC, options.fetch(:scope, {}), props.transform_keys(&:to_s)).except(*DEVICE)
+        merged = @defaults.merge(@automatic, options.fetch(:scope, {}), props.transform_keys(&:to_s)).except(*DEVICE)
         next unless Validation.valid?(event, merged, logger: method(:warning))
 
         time = options[:time]
@@ -60,6 +60,11 @@ module Duckpanel
     end
 
     private
+
+    def configure_properties
+      @defaults = default_properties
+      @automatic = AUTOMATIC.merge(Automatic.release(@options))
+    end
 
     def default_properties
       JSON.parse(JSON.generate(@options.fetch(:default_props, {}))).except(*DEVICE)
@@ -101,7 +106,7 @@ module Duckpanel
         next unless repeats
 
         report.merge!('$repeats' => repeats, '$trail' => [])
-        props = ErrorReport.budget(report.except(*DEVICE), AUTOMATIC.merge(scope.except(*DEVICE)), @defaults)
+        props = ErrorReport.budget(report.except(*DEVICE), @automatic.merge(scope.except(*DEVICE)), @defaults)
         enqueue(id, '$error', props, time, nil) if props
       end
     end

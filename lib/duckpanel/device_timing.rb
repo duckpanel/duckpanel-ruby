@@ -43,7 +43,7 @@ module Duckpanel
 
     def queue_timing(name, duration, props)
       queued = enqueue('$timing', nil, nil) do |session|
-        automatic = @auto.slice('$platform', '$os', '$os_version', '$app_version')
+        automatic = @auto.slice(*%w[$platform $os $os_version $app_version $release $update_id $environment])
         automatic['$session_id'] = session
         merged = Timing.properties(props, automatic, name, duration, method(:warning))
         merged if merged && Validation.valid?('$timing', merged, logger: method(:warning), sdk: true)

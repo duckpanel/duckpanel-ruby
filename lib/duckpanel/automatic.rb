@@ -13,6 +13,13 @@ module Duckpanel
         '$locale' => locale, '$app_version' => version }.compact
     end
 
+    def release(options)
+      fields = { '$release' => options[:release], '$update_id' => options[:update_id],
+                 '$environment' => options[:environment] }
+      fields.delete('$environment') if fields['$environment'] == 'production'
+      fields.select { |_, value| value.is_a?(String) && !value.empty? }
+    end
+
     def platform
       case RbConfig::CONFIG['host_os']
       when /android/ then 'android'

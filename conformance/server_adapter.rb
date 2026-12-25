@@ -14,7 +14,8 @@ def emit(**message)
 end
 
 emit(hello: { sdk: Duckpanel::SDK_NAME, version: Duckpanel::VERSION, contract: '1.3',
-              capabilities: %w[server context signals gzip exceptions instances await_flush], skips: {} })
+              capabilities: %w[server context signals gzip exceptions instances await_flush release_on_events],
+              skips: {} })
 
 def SERVER.warn(message)
   emit(warning: message)

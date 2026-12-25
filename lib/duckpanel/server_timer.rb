@@ -52,7 +52,7 @@ module Duckpanel
       ms = Timing.elapsed_ms(started, @monotonic.call)
       return warning('duckpanel: timer duration out of range') unless ms
 
-      merged = Timing.properties(props, ServerClient::AUTOMATIC, name, ms, method(:warning))
+      merged = Timing.properties(props, @automatic, name, ms, method(:warning))
       return unless merged && Validation.valid?('$timing', merged, logger: method(:warning), sdk: true)
 
       enqueue(id, '$timing', merged, @clock.call, nil)
