@@ -18,7 +18,7 @@ module Duckpanel
       end
     end
 
-    def group(id, type, group_id, properties = nil)
+    def group(id = nil, type = nil, group_id = nil, properties = nil) # rubocop:disable Metrics/ParameterLists
       synchronize do
         next unless valid_id?(id)
 
@@ -51,7 +51,7 @@ module Duckpanel
       reason = Groups.map_problem(groups)
       return warning("duckpanel: #{reason}; groups ignored") if reason
 
-      props['$groups'] = groups
+      props['$groups'] = groups unless groups.empty?
     end
   end
 

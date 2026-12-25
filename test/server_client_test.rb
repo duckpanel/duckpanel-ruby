@@ -32,6 +32,40 @@ class ServerGroupsTest < Minitest::Test
     assert_equal 1, @warnings.size
   end
 
+  def test_missing_group_arguments
+    server
+    @sdk.group
+    @sdk.group('u')
+    @sdk.group('u', 'company')
+    @sdk.flush
+    assert_equal 3, @warnings.size
+    assert_empty @requests
+  end
+
+  def test_empty_and_non_object_groups
+    server
+    @sdk.track('u', 'empty', groups: {})
+    assert_empty @warnings
+    @sdk.track('u', 'invalid', groups: [])
+    @sdk.flush
+    assert_equal 1, @warnings.size
+    events = batch['events']
+    assert_equal(%w[empty invalid], events.map { |event| event['event'] })
+    events.each { |event| refute event['props'].key?('$groups') }
+  end
+
+  def test_context_error_does_not_inherit_groups
+    server
+    context = @sdk.context('u')
+    context.track('with', groups: { company: 'acme' })
+    context.capture_error(RuntimeError.new('oops'))
+    @sdk.flush
+    tracked, error = batch['events']
+    assert_equal({ 'company' => 'acme' }, tracked['props']['$groups'])
+    assert_equal '$error', error['event']
+    refute error['props'].key?('$groups')
+  end
+
   def test_group_set
     server(release: '1')
     assert_nil @sdk.group('user-2', 'company', 'acme', { plan: 'pro' })
@@ -42,6 +76,14 @@ class ServerGroupsTest < Minitest::Test
                  event['props'].values_at('$group_type', '$group_id', '$set', '$release')
     refute event['props'].key?('$groups')
     assert_empty @warnings
+  end
+
+  def test_invalid_group_properties
+    server
+    @sdk.group('u', 'company', 'acme', [])
+    @sdk.flush
+    assert_equal 1, @warnings.size
+    assert_empty @requests
   end
 
   def test_ignored_groups
