@@ -75,7 +75,9 @@ module Duckpanel
       return properties unless properties.is_a?(Hash)
 
       caller_props = Validation.drop_reserved(properties.transform_keys(&:to_s), method(:warning))
-      @super_props.merge(@auto, { '$session_id' => session }, caller_props)
+      props = @super_props.merge(@auto, { '$session_id' => session })
+      props['$screen_name'] = @screen if @screen
+      props.merge!(caller_props)
     end
 
     def append(item, properties)

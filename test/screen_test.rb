@@ -42,6 +42,33 @@ class ScreenTest < Minitest::Test
     assert_equal [{ 't' => 100_000, 'kind' => 'screen', 'message' => 'Order 8841' }], props['$trail']
   end
 
+  def test_screen_when_queued
+    start
+    @client.track('a')
+    @client.screen('Shop')
+    @client.track('b')
+    @client.screen('Cart')
+    @client.track('c')
+    @client.identify('user')
+
+    first, *rest = events
+    refute first['props'].key?('$screen_name')
+    assert_equal(%w[Shop Cart Cart], rest.map { |event| event.dig('props', '$screen_name') })
+  end
+
+  def test_screen_override_and_timing
+    start
+    @client.screen('Shop')
+    @client.track('a', { '$screen_name' => 'x' })
+    @client.time('load')
+    @client.time_end('load')
+
+    tracked, timing = events
+    assert_equal 'x', tracked['props']['$screen_name']
+    assert_equal '$timing', timing['event']
+    refute timing['props'].key?('$screen_name')
+  end
+
   def test_no_screen
     start
     refute report.key?('$screen_name')

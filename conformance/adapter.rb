@@ -8,7 +8,8 @@ hello = {
   sdk: Duckpanel::SDK_NAME,
   version: Duckpanel::VERSION,
   contract: '1.3',
-  capabilities: %w[storage sync_storage gzip exceptions instances await_flush release_on_events session_start],
+  capabilities: %w[storage sync_storage gzip exceptions instances await_flush release_on_events session_start
+                   screen_on_events],
   skips: {
     'C-PLAT-1' => 'Headless Ruby has no browser or phone metadata.',
     'C-PLAT-5' => 'Ruby has no standard host application version.',
