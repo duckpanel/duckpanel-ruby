@@ -82,6 +82,7 @@ module Duckpanel
     def fresh_identity
       @anon = @id = SecureRandom.uuid
       @super_props = {}
+      @groups = {}
       fresh_session
     end
 
@@ -100,6 +101,7 @@ module Duckpanel
       @id = state['id']
       @anon = state.fetch('anon', @id)
       @super_props = Validation.drop_reserved(state.fetch('super', {}), method(:warning))
+      @groups = Groups.map_problem(state['groups']) ? {} : state['groups']
     end
 
     def restore_choice(state)
@@ -111,7 +113,8 @@ module Duckpanel
     end
 
     def identity_snapshot
-      { sample: @sample, id: @id, anon: @anon, super: @super_props, choice: @choice, chosen_at: @chosen_at.to_i }
+      { sample: @sample, id: @id, anon: @anon, super: @super_props, groups: @groups,
+        choice: @choice, chosen_at: @chosen_at.to_i }
     end
   end
 end

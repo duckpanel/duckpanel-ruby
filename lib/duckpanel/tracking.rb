@@ -71,11 +71,17 @@ module Duckpanel
       @last_event && time - @last_event > 1800 ? SecureRandom.uuid : @session
     end
 
-    def merged(properties, session)
+    def automatic_props(session, groups = @groups)
+      props = @auto.merge('$session_id' => session)
+      props['$groups'] = groups.dup unless groups.empty?
+      props
+    end
+
+    def merged(properties, session, groups = @groups)
       return properties unless properties.is_a?(Hash)
 
       caller_props = Validation.drop_reserved(properties.transform_keys(&:to_s), method(:warning))
-      props = @super_props.merge(@auto, { '$session_id' => session })
+      props = @super_props.merge(automatic_props(session, groups))
       props['$screen_name'] = @screen if @screen
       props.merge!(caller_props)
     end

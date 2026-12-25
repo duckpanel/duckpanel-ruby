@@ -58,7 +58,7 @@ module Duckpanel
           next unless repeats
 
           report['$repeats'] = repeats
-          ErrorReport.budget(report, @auto.merge('$session_id' => session), @super_props)
+          ErrorReport.budget(report, automatic_props(session), @super_props)
         end
         save if queued
       end

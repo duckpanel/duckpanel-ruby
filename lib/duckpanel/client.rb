@@ -2,6 +2,7 @@
 
 require 'English'
 require_relative 'identity'
+require_relative 'groups'
 require_relative 'tracking'
 require_relative 'device_timing'
 require_relative 'error_capture'
@@ -18,6 +19,7 @@ module Duckpanel
     include Delivery
     include Settings
     include Identity
+    include DeviceGroups
     include Tracking
     include DeviceTiming
     include ErrorCapture

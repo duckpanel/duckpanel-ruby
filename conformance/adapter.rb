@@ -9,7 +9,7 @@ hello = {
   version: Duckpanel::VERSION,
   contract: '1.3',
   capabilities: %w[storage sync_storage gzip exceptions instances await_flush release_on_events session_start
-                   screen_on_events],
+                   screen_on_events groups],
   skips: {
     'C-PLAT-1' => 'Headless Ruby has no browser or phone metadata.',
     'C-PLAT-5' => 'Ruby has no standard host application version.',
@@ -58,6 +58,7 @@ COMMANDS = {
   'clock' => ->(c) { @now += c['advance_ms'] },
   'time' => ->(c) { Duckpanel.time(c['name']) },
   'time_end' => ->(c) { Duckpanel.time_end(c['name'], c.fetch('props', {})) },
+  'group' => ->(c) { Duckpanel.group(c['type'], c['group_id'], c['props']) },
   'screen' => ->(c) { Duckpanel.screen(c['name']) },
   'route' => ->(c) { Duckpanel.screen(Duckpanel.route_name(c['path'])) },
   'route_name' => ->(c) { Duckpanel.route_name(c['route']) },

@@ -3,7 +3,7 @@
 module Duckpanel
   # Check track input after all property sources have been merged.
   module Validation
-    RESERVED = %w[$timing $app_start $screen_load $web_vitals $hang $frame_stats $network_stats].freeze
+    RESERVED = %w[$timing $app_start $screen_load $web_vitals $hang $frame_stats $network_stats $group_set].freeze
 
     RESERVED_PROPERTIES = %w[$session_start $groups $referrer_host $utm_source $utm_medium
                              $utm_campaign $utm_term $utm_content].freeze
