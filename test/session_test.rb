@@ -43,6 +43,29 @@ class SessionTest < Minitest::Test
     assert_equal [true], marks
   end
 
+  def test_rate_limited_error_leaves_mark_for_next_event
+    start(clock: -> { Time.at(1000) })
+    capture = -> { @client.capture_error(RuntimeError.new('oops')) }
+    5.times { capture.call }
+    @client.reset
+    capture.call
+    @client.track('next')
+    assert_equal [true, :absent, :absent, :absent, :absent, true], marks
+  end
+
+  def test_fork
+    start
+    @client.track('parent')
+    assert_equal [true], marks
+    pid = fork do
+      @client.track('child')
+      @client.flush(timeout: 2)
+      exit! 0
+    end
+    Process.wait(pid)
+    assert_equal [true], marks
+  end
+
   def test_error_and_timing
     start
     @client.capture_error(RuntimeError.new('oops'))

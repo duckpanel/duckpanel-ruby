@@ -20,7 +20,7 @@ module Duckpanel
         return
       end
 
-      props = Validation.drop_reserved(props.to_h.transform_keys(&:to_s), warn)
+      props = Validation.drop_reserved((props || {}).transform_keys(&:to_s), warn)
       if props.keys.any? { |key| key.start_with?('$') }
         warn.call('duckpanel: reserved timer property')
         return
