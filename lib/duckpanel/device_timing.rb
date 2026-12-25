@@ -5,6 +5,8 @@ require_relative 'timing'
 module Duckpanel
   # Named timers belong to the client and share its lock.
   module DeviceTiming
+    TIMING_AUTOMATIC = %w[$platform $os $os_version $app_version $release $update_id $environment].freeze
+
     def time(name)
       synchronize do
         next if @out
@@ -43,7 +45,7 @@ module Duckpanel
 
     def queue_timing(name, duration, props)
       queued = enqueue('$timing', nil, nil) do |session|
-        automatic = @auto.slice(*%w[$platform $os $os_version $app_version $release $update_id $environment])
+        automatic = @auto.slice(*TIMING_AUTOMATIC)
         automatic['$session_id'] = session
         merged = Timing.properties(props, automatic, name, duration, method(:warning))
         merged if merged && Validation.valid?('$timing', merged, logger: method(:warning), sdk: true)
