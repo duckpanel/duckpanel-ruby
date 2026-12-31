@@ -92,7 +92,7 @@ class CoreTest < Minitest::Test
   def check_request(body)
     body = without_notes(body)
     sdk = body.fetch('sdk')
-    sdk.merge!('name' => 'ruby', 'version' => '0.1.0')
+    sdk.merge!('name' => 'ruby', 'version' => '0.2.0')
     events = body['events'].map do |item|
       Duckpanel::Wire.event(item['event'], item['time'], item['distinct_id'], item['props'], ttl_days: item['ttl_days'])
     end

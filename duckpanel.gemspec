@@ -8,10 +8,10 @@ Gem::Specification.new do |spec|
   spec.authors = ['duckpanel']
   spec.summary = 'Duckpanel analytics SDK for Ruby'
   spec.description = 'Capture analytics events from Ruby applications with Duckpanel device and server clients.'
-  spec.homepage = 'https://github.com/duckpanel/duckpanel-ruby'
+  spec.homepage = 'https://duckpanel.io'
   spec.metadata['homepage_uri'] = spec.homepage
-  spec.metadata['source_code_uri'] = "#{spec.homepage}/"
-  spec.metadata['changelog_uri'] = "#{spec.homepage}/blob/main/CHANGELOG.md"
+  spec.metadata['source_code_uri'] = 'https://github.com/duckpanel/duckpanel-ruby/'
+  spec.metadata['changelog_uri'] = 'https://github.com/duckpanel/duckpanel-ruby/blob/main/CHANGELOG.md'
   spec.license = 'MIT'
   spec.required_ruby_version = '>= 3.1'
   spec.metadata['allowed_push_host'] = 'https://invalid.invalid'

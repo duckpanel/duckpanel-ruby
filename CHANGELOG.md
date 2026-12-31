@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-31)
+
+This release moves both clients to contract 1.3. You can time your own operations, name the current screen, attach accounts to events with groups, and have every event carry its release and environment. Device error frames no longer send full file paths, and a few reserved property names are now dropped with a warning. The details follow.
 
 - After upgrading, existing apps start sending configured `$release`, `$update_id` and non-production `$environment` on every event, including `$timing`, on both clients. The device also sends `$session_start: true` on the first event of each session and the current `$screen_name` on ordinary events when set.
 - Both clients add `group` and reserve `$group_set` in `track`. The device remembers groups across launches and includes `$groups` on events and errors. Server `track` accepts `groups:` per call.

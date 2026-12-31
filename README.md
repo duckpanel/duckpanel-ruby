@@ -1,6 +1,8 @@
 # Duckpanel Ruby SDK
 
-The [device client](docs/conformance/contract-1.3.txt) and the [server client](docs/conformance/contract-1.3-server.txt) meet contract 1.3 (untagged suite).
+The official Ruby SDK for [duckpanel](https://duckpanel.io), simple and affordable product analytics.
+
+The [device client](docs/conformance/contract-1.3.txt) and the [server client](docs/conformance/contract-1.3-server.txt) meet contract 1.3.
 
 ## Quick start
 
@@ -232,5 +234,5 @@ One process serves many users, so the client remembers no identity between calls
 
 ### Conformance
 
-- [Device report](docs/conformance/contract-1.3.txt) — contract 1.3 (untagged suite), 65 PASS, 0 FAIL, 22 SKIP. Skips cover five headless platform cases and unsupported capabilities (native frames, app start, frames, network, hangs, exit reasons and screenshots). `web_source` and rage clicks also skip because they do not apply to Ruby.
-- [Server report](docs/conformance/contract-1.3-server.txt) — contract 1.3 (untagged suite), 49 PASS, 0 FAIL, 1 SKIP. C-SRV-8 (`per_request`) skips because Ruby runs a long-lived process with no built-in request-end hook. The background worker flushes across requests.
+- [Device report](docs/conformance/contract-1.3.txt) — contract 1.3, 65 PASS, 0 FAIL, 22 SKIP. Skips cover five headless platform cases and unsupported capabilities (native frames, app start, frames, network, hangs, exit reasons and screenshots). `web_source` and rage clicks also skip because they do not apply to Ruby.
+- [Server report](docs/conformance/contract-1.3-server.txt) — contract 1.3, 49 PASS, 0 FAIL, 1 SKIP. C-SRV-8 (`per_request`) skips because Ruby runs a long-lived process with no built-in request-end hook. The background worker flushes across requests.
